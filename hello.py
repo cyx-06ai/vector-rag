@@ -19,11 +19,14 @@ f.close()
 vectorstore = InMemoryVectorStore.from_texts(lines, embeddings)
 
 def search_knowledge(query: str) -> str:
-    """查询本地知识库，获取编程、AI、公司介绍等知识性资料"""
-    docs = vectorstore.similarity_search(query, k=3)
-    if not docs:
-        return "知识库中没有相关资料"
-    return "\n".join(d.page_content for d in docs)
+    """从知识库检索相关资料。query: 要查询的问题"""
+    # 带分数检索：(文档，相似度分数) 的列表，已按分数排序
+    pairs = vectorstore.similarity_search_with_score(query, k=3)
+    # 0.5 门槛：低于它的算不相关，宁可没有也不乱给模型
+    good = [d for d, score in pairs if score >= 0.5]
+    if not good:
+        return "资料里没有相关内容"
+    return "\n".join(d.page_content for d in good)
 
 def roll_dice(sides: int) -> str:
     """掷一个骰子"""
