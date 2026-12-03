@@ -22,6 +22,11 @@ def search_knowledge(query: str) -> str:
     """从知识库检索相关资料。query: 要查询的问题"""
     # 带分数检索：(文档，相似度分数) 的列表，已按分数排序
     pairs = vectorstore.similarity_search_with_score(query, k=3)
+    # 型号防串台：查询到哪个型号，就只放行含这个型号的资料
+    for model in ("AX-100", "BX-200"):
+        if model in query:
+            pairs = [(d,s) for d, s in pairs if model in d.page_content]
+
     # 0.5 门槛：低于它的算不相关，宁可没有也不乱给模型
     good = [d for d, score in pairs if score >= 0.5]
     if not good:
