@@ -6,6 +6,8 @@ from langchain_core.vectorstores import InMemoryVectorStore
 from config import DEEPSEEK_KEY, SILICONFLOW_KEY
 import random
 from datetime import datetime
+from langchain_core.messages import messages_to_dict, messages_from_dict
+import json, os
 
 app = FastAPI()
 
@@ -52,7 +54,21 @@ agent = create_react_agent(
     model,
     [search_knowledge, roll_dice, get_time, get_weather],
     prompt="你是一个助手。需要实时信息或知识性资料时调用工具；回答知识问题时只能依据工具返回的资料，资料里没有就明说，禁止编造。")
-histories = {}     # 本子柜：{访客编号：那个人的对话历史}
+HISTORY_FILE = "histories.json"
+
+def load_histories():
+    """启动时从硬盘读回记忆；没有文件就从空字典开始"""
+    if os.path.exists(HISTORY_FILE):
+        with open(HISTORY_FILE, encoding="utf-8") as f:
+            return {k: messages_from_dict(v) for k, v in json.load(f).items()}
+    return {}
+
+def save_histories():
+    """把记忆存回硬盘，翻译消息让它能写进 JSON"""
+    with open(HISTORY_FILE, "w", encoding="utf-8") as f:
+        json.dump({k: messages_to_dict(v) for k, v in histories.items()}, f, ensure_ascii=False)
+
+histories = load_histories()   # 启动时读回历史
 
 # ===== 接单：每次访问干一次 =====
 @app.get("/")
@@ -68,4 +84,5 @@ def ask(q: str, visitor: str = "default"):
     reply = result["messages"][-1].content
     # 双写：把这轮全部记录 (含点单过程) 抄回备忘录
     history.extend(result["messages"])
+    save_histories() # 每次对话后存盘
     return {"reply": reply}
